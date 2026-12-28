@@ -1,3 +1,4 @@
+
 import math
 import random
 import pygame
@@ -23,6 +24,12 @@ playerX = 370
 playerY = 380
 playerSpeed = 5
 
+# Movement controls
+move_left = False
+move_right = False
+move_up = False
+move_down = False
+
 # Enemy settings
 num_of_enemies = 7
 
@@ -31,6 +38,7 @@ enemyY = []
 enemySpeedX = []
 enemySpeedY = []
 
+# Create seven enemies
 for i in range(num_of_enemies):
     enemyX.append(random.randint(0, 736))
     enemyY.append(random.randint(50, 150))
@@ -43,49 +51,46 @@ bulletY = 380
 bulletSpeedY = 10
 bulletState = "ready"
 
-# Score, level and lives
+# Score and level
 score = 0
 level = 1
-lives = 3
 
 font = pygame.font.Font(None, 36)
 
-# Game over function
-def game_over_text():
-    game_over = font.render("GAME OVER", True, (255, 255, 255))
-    screen.blit(game_over, (300, 250))
-
-# Score function
+# Display score
 def show_score():
     score_text = font.render("Score : " + str(score), True, (255, 255, 255))
     screen.blit(score_text, (10, 10))
 
-# Lives function
-def show_lives():
-    lives_text = font.render("Lives : " + str(lives), True, (255, 255, 255))
-    screen.blit(lives_text, (350, 10))
+# Display level
+def show_level():
+    level_text = font.render("Level : " + str(level), True, (255, 255, 255))
+    screen.blit(level_text, (650, 10))
 
-# Player function
+# Display game over
+def game_over_text():
+    game_over = font.render("GAME OVER", True, (255, 255, 255))
+    screen.blit(game_over, (300, 250))
+
+# Display player
 def player(x, y):
     screen.blit(playerImg, (x, y))
 
-# Enemy function
+# Display enemy
 def enemy(x, y):
     screen.blit(enemyImg, (x, y))
 
-# Bullet function
+# Fire bullet
 def fire_bullet(x, y):
-    global bulletState
-    bulletState = "fire"
     screen.blit(bulletImg, (x + 16, y + 10))
 
-# Collision function
-def isCollision(enemyX, enemyY, bulletX, bulletY):
-    distance = math.sqrt((enemyX - bulletX) ** 2 +
-                         (enemyY - bulletY) ** 2)
-    return distance < 27
+# Check collision
+def isCollision(x1, y1, x2, y2, distance_limit):
+    distance = math.sqrt((x1 - x2) ** 2 +
+                         (y1 - y2) ** 2)
 
-# Main game loop
+    return distance < distance_limit
+
 running = True
 game_over = False
 
@@ -93,100 +98,135 @@ while running:
 
     screen.blit(background, (0, 0))
 
+    # Check events
     for event in pygame.event.get():
 
         if event.type == pygame.QUIT:
             running = False
 
-        if event.type == pygame.KEYDOWN:
+        # KEYDOWN controls
+        if event.type == pygame.KEYDOWN and not game_over:
 
-            if event.key == pygame.K_SPACE and bulletState == "ready" and not game_over:
+            if event.key == pygame.K_LEFT:
+                move_left = True
+
+            if event.key == pygame.K_RIGHT:
+                move_right = True
+
+            if event.key == pygame.K_UP:
+                move_up = True
+
+            if event.key == pygame.K_DOWN:
+                move_down = True
+
+            # Shoot using SPACEBAR
+            if event.key == pygame.K_SPACE and bulletState == "ready":
                 bulletX = playerX
                 bulletY = playerY
-                fire_bullet(bulletX, bulletY)
+                bulletState = "fire"
 
-    keys = pygame.key.get_pressed()
+        # KEYUP controls
+        if event.type == pygame.KEYUP:
+
+            if event.key == pygame.K_LEFT:
+                move_left = False
+
+            if event.key == pygame.K_RIGHT:
+                move_right = False
+
+            if event.key == pygame.K_UP:
+                move_up = False
+
+            if event.key == pygame.K_DOWN:
+                move_down = False
 
     if not game_over:
 
-        # Player movement
-        if keys[pygame.K_LEFT]:
+        if move_left:
             playerX -= playerSpeed
 
-        if keys[pygame.K_RIGHT]:
+        if move_right:
             playerX += playerSpeed
 
-        if keys[pygame.K_UP]:
+        if move_up:
             playerY -= playerSpeed
 
-        if keys[pygame.K_DOWN]:
+        if move_down:
             playerY += playerSpeed
 
-        # Keep player inside screen
         playerX = max(0, min(playerX, 736))
         playerY = max(0, min(playerY, 436))
 
-        # Bullet movement
         if bulletState == "fire":
+
             fire_bullet(bulletX, bulletY)
             bulletY -= bulletSpeedY
 
             if bulletY <= 0:
-                bulletY = playerY
                 bulletState = "ready"
+                bulletY = playerY
 
-        # Enemy movement
         for i in range(num_of_enemies):
 
+            # Check game over
             if enemyY[i] > 340:
-                lives -= 1
+                game_over = True
+                break
 
-                enemyX[i] = random.randint(0, 736)
-                enemyY[i] = random.randint(50, 150)
-
-                if lives <= 0:
-                    game_over = True
-                    break
-
+            # Move enemy horizontally
             enemyX[i] += enemySpeedX[i]
 
+            # Change direction and move down
             if enemyX[i] <= 0 or enemyX[i] >= 736:
                 enemySpeedX[i] *= -1
                 enemyY[i] += enemySpeedY[i]
 
-            # Bullet collision
+            # Check bullet collision
             if bulletState == "fire":
-                collision = isCollision(enemyX[i], enemyY[i],
-                                        bulletX, bulletY)
+                collision = isCollision(
+                    enemyX[i], enemyY[i],
+                    bulletX, bulletY, 35
+                )
 
                 if collision:
-                    score += 1
-                    bulletY = playerY
-                    bulletState = "ready"
 
+                    score += 1
+                    level += 1
+
+                    # Increase enemy speed
+                    enemySpeedX[i] *= 1.2
+
+                    # Respawn enemy
                     enemyX[i] = random.randint(0, 736)
                     enemyY[i] = random.randint(50, 150)
 
-                    # Increase difficulty when enemy is hit
-                    enemySpeedX[i] *= 1.2
-                    level += 1
+                    bulletState = "ready"
+                    bulletY = playerY
 
+            # Check player collision
+            collision = isCollision(
+                playerX, playerY,
+                enemyX[i], enemyY[i], 50
+            )
+            if collision:
+                score += 1
+                level += 1
+                enemyX[i] = random.randint(0, 736)
+                enemyY[i] = random.randint(50, 150)
             enemy(enemyX[i], enemyY[i])
 
-        # Display player and score
-        player(playerX, playerY)
-        show_score()
-        show_lives()
+        if not game_over:
+            player(playerX, playerY)
 
-        # Display level
-        level_text = font.render("Level : " + str(level), True, (255, 255, 255))
-        screen.blit(level_text, (650, 10))
+        show_score()
+        show_level()
 
     else:
-        # Make all enemies disappear
+
         for i in range(num_of_enemies):
             enemyY[i] = 2000
 
+        # Display GAME OVER
         game_over_text()
 
     pygame.display.update()
